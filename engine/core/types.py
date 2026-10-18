@@ -16,6 +16,8 @@ RGBType = Union[
     tuple[int, int, int], pygame.Color  # Add pygame.Color for type checkers
 ]
 EntityMediaType = Union[EntityImage, EntityAnim]
+Vertex = tuple[float, float, float]
+Face = tuple[int, ...]
 
 
 class EntityScript(Protocol):
