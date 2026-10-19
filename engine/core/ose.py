@@ -42,7 +42,7 @@ class ObjectScriptEntity(Entity):
         *args: Any,
         scriptobj: EntityScriptType,
         entitytype: type[Entity] = Entity,
-        **kwargs: Any
+        **kwargs: Any,
     ) -> Any:
         """
         Create an :class:`engine.core.__init__.Entity` (or ``entitytype``) configured
