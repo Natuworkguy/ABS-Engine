@@ -65,8 +65,7 @@ class ObjectScriptEntity(Entity):
                 attached.
         """
 
-        if "scriptfile" in kwargs:
-            del kwargs["scriptfile"]
+        kwargs.pop("scriptfile", None)
         entity = entitytype(*args, **kwargs)
 
         entity.scriptfile_funcs = {
