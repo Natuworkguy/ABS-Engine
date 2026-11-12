@@ -6,22 +6,12 @@ Utility functions for the engine.
 """
 
 from typing import TYPE_CHECKING
-from functools import partial
-
-from .. import logger
-from ..loaders.c_loader import c_source
 from ..loaders.nut_loader import nut_source, nut_call_function
 
 if TYPE_CHECKING:
     from . import Game
 
-try:
-    _clamp = c_source("mathutil.c").clamp
-except Exception as e:
-    logger.warning(f'{e.__class__.__name__} when loading mathutil.c: "{e!s}"')
-    logger.warning("Falling back to mathutil.nut")
-    nut_source("mathutil.nut")
-    _clamp = partial(nut_call_function, "clamp")
+nut_source("mathutil.nut")
 
 
 def get_center(game: "Game") -> tuple[float, float]:
@@ -45,7 +35,7 @@ def clamp(value: float, low: float, high: float) -> float:
     Useful for holding an entity on screen, or keeping a color channel
     between 0 and 255.
 
-    *Implemented in C, falls back to Squirrel*
+    *Implemented in Squirrel*
 
     Args:
         value (float): The number to limit.
@@ -56,4 +46,4 @@ def clamp(value: float, low: float, high: float) -> float:
         float: The number, or low or high if it fell outside them.
     """
 
-    return float(_clamp(value, low, high))
+    return float(nut_call_function("clamp", value, low, high))

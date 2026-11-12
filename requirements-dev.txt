@@ -10,4 +10,3 @@ ty
 # Typeshed packages
 types-colorama
 types-pyinstaller
-types-cffi
