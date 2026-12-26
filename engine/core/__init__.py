@@ -33,7 +33,8 @@ print(
     "\n"
 )
 
-faulthandler.enable()
+if sys.stderr is not None:
+    faulthandler.enable()
 
 
 class Entity:
@@ -96,9 +97,9 @@ class Entity:
         if image is not None:
             image_path: Path = Path(image)
             try:
-                if image_path.suffix in (".png", ".jpg", ".jpeg", ".bmp"):
+                if image_path.suffix.lower() in (".png", ".jpg", ".jpeg", ".bmp"):
                     self.image = EntityImage(image)
-                elif image_path.suffix in (".gif", ".webp"):
+                elif image_path.suffix.lower() in (".gif", ".webp"):
                     self.image = EntityAnim(image)
                 else:
                     logger.warning(f"Unable to determine Entity media type for {image_path.suffix}")
