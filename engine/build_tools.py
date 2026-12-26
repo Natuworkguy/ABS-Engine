@@ -14,7 +14,7 @@ from multiprocessing import Process, Queue
 
 from tkinter import messagebox
 from pathlib import Path
-from typing import Optional, Tuple, Any, Union
+from typing import Optional, Tuple, Any, Union, Callable
 
 from .saveload import resource_path
 from . import logger
@@ -62,15 +62,20 @@ class _QueueWriter:
         """
 
 
-def _clear_readonly(path: Any) -> None:
+def _clear_readonly(func: Callable[[str], Any], path: str, exc_info: Any) -> None:
     """
     Clear a path's read-only bit and retry the removal that failed on it.
 
     Args:
-        path (Any): Path that could not be removed.
+        func (Callable[[str], Any]): Removal operation that failed.
+        path (str): Path that could not be removed.
+        exc_info (Any): Exception information supplied by shutil.rmtree.
     """
 
+    if not isinstance(exc_info[1], PermissionError):
+        raise exc_info[1]
     os.chmod(path, stat.S_IWRITE)
+    func(path)
 
 
 def _remove_previous_build(path: Path, retries: int = 5, delay: float = 0.5) -> None:
@@ -94,7 +99,7 @@ def _remove_previous_build(path: Path, retries: int = 5, delay: float = 0.5) -> 
 
     for attempt in range(retries):
         try:
-            shutil.rmtree(path)
+            shutil.rmtree(path, onerror=_clear_readonly)
             return
         except PermissionError:
             if attempt == retries - 1:
@@ -103,9 +108,6 @@ def _remove_previous_build(path: Path, retries: int = 5, delay: float = 0.5) -> 
         except (FileNotFoundError, FileExistsError) as e:
             messagebox.showerror("Error", f"{e.__class__.__name__}: {e!s}")
             sys.exit(1)
-        except Exception:
-            _clear_readonly(path)
-            continue
 
 
 def _build_pyinstaller(
