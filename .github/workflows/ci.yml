@@ -58,7 +58,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
-      - uses: DavidAnson/markdownlint-cli2-action@v23
+      - uses: DavidAnson/markdownlint-cli2-action@v25
 
   lint-interrogate:
     name: Lint with Interrogate
