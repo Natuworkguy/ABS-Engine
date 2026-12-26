@@ -46,10 +46,12 @@ def save_project(engine: Any, dir_str: Optional[str] = None) -> Optional[str]:
     """
 
     if dir_str is None:
-        dir_str = filedialog.askdirectory()
+        selected_dir = filedialog.askdirectory()
 
-        if not dir_str:
+        if not selected_dir:
             return None
+
+        dir_str = selected_dir
 
     dir = Path(dir_str)
 
