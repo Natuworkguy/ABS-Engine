@@ -8,7 +8,6 @@ Contributions of all types are welcome, including:
 - Performance improvements
 - Documentation updates
 - Refactoring
-- Testing improvements
 - New features
 - Tooling and CI enhancements
 
@@ -180,6 +179,31 @@ interrogate
 ty check .
 ```
 
+### ShellCheck
+
+```bash
+shellcheck $(git ls-files '*.sh')
+```
+
+### Typos
+
+Install [crate-ci/typos](https://github.com/crate-ci/typos#install) (e.g.
+`brew install typos-cli` on macOS), then run it from the repo root:
+
+```bash
+typos
+```
+
+### Actionlint
+
+Lints the workflow files under `.github/workflows`. Install it from
+[rhysd/actionlint](https://github.com/rhysd/actionlint#install) (e.g.
+`brew install actionlint` on macOS), then run it from the repo root:
+
+```bash
+actionlint
+```
+
 All checks must pass before a pull request will be reviewed.
 
 ---
@@ -211,7 +235,6 @@ When submitting a pull request:
 - Write clear commit messages
 - Ensure CI passes
 - Update documentation when necessary
-- Add or update tests if applicable
 
 For UI-related changes, screenshots are encouraged.
 
@@ -221,7 +244,7 @@ For UI-related changes, screenshots are encouraged.
 
 Use concise, descriptive commit messages.
 
-## Examples
+### Examples
 
 ```text
 Add sprite batching optimization
@@ -285,7 +308,7 @@ docs/api-updates
 
 Do not publicly disclose vulnerabilities or security issues.
 
-Report security-related concerns privately to the maintainers.
+See [SECURITY.md](SECURITY.md) for how to report them privately.
 
 ---
 

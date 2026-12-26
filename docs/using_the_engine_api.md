@@ -140,6 +140,19 @@ game.add_to_current_scene(score_label)
 See [Text](text.md) for the full list of constructor arguments, including
 `dynamic`, which controls whether the text surface is rebuilt every frame.
 
+## Rendering 3D Meshes
+
+Use [`Entity3D`](entity3d.md) to draw a rotating, shaded 3D mesh (a cube,
+or a `.obj` model) inside an entity's rect:
+
+```python
+from engine.core.entity3d import Entity3D
+
+
+crate = Entity3D(x=200, y=200, width=100, height=100, rotation_y=30)
+game.add_to_current_scene(crate)
+```
+
 ## Scenes
 
 Use `game.add_scene()` and `game.switch_scene(scene_index)` to work with

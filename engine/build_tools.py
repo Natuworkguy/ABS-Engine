@@ -14,10 +14,10 @@ from multiprocessing import Process, Queue
 
 from tkinter import messagebox
 from pathlib import Path
-from typing import Optional, Tuple, Any
+from typing import Optional, Tuple, Any, Union, Callable
 
 from .saveload import resource_path
-from .logger import logger, Status
+from . import logger
 
 engine_path = Path(__file__).parent
 
@@ -62,21 +62,18 @@ class _QueueWriter:
         """
 
 
-def _clear_readonly(func: Any, path: Any, exc: BaseException) -> None:
+def _clear_readonly(func: Callable[[str], Any], path: str, exc_info: Any) -> None:
     """
     Clear a path's read-only bit and retry the removal that failed on it.
 
-    Passed to shutil.rmtree as its error handler. This is what lets a previous
-    build be deleted on Windows, where PyInstaller leaves read-only files behind.
-
     Args:
-        func (Any): The removal function that failed, called again once the
-            permission has been changed.
-        path (Any): Path that could not be removed.
-        exc (BaseException): Exception func raised. Unused, but part of the
-            handler signature rmtree calls back with.
+        func (Callable[[str], Any]): Removal operation that failed.
+        path (str): Path that could not be removed.
+        exc_info (Any): Exception information supplied by shutil.rmtree.
     """
 
+    if not isinstance(exc_info[1], PermissionError):
+        raise exc_info[1]
     os.chmod(path, stat.S_IWRITE)
     func(path)
 
@@ -102,15 +99,20 @@ def _remove_previous_build(path: Path, retries: int = 5, delay: float = 0.5) -> 
 
     for attempt in range(retries):
         try:
-            shutil.rmtree(path, onexc=_clear_readonly)  # pyright: ignore[reportCallIssue] # ty: ignore[unknown-argument]
+            shutil.rmtree(path, onerror=_clear_readonly)
             return
         except PermissionError:
             if attempt == retries - 1:
                 raise
             time.sleep(delay)
+        except (FileNotFoundError, FileExistsError) as e:
+            messagebox.showerror("Error", f"{e.__class__.__name__}: {e!s}")
+            sys.exit(1)
 
 
-def _build_pyinstaller(name: str, directory: Path, log_queue: "Queue[Optional[str]]") -> None:
+def _build_pyinstaller(
+    name: str, directory: Path, log_queue: "Queue[Optional[str]]", autoadd: list[Union[str, Path]]
+) -> None:
     """
     Run PyInstaller over a prepared project directory, reporting progress.
 
@@ -121,7 +123,8 @@ def _build_pyinstaller(name: str, directory: Path, log_queue: "Queue[Optional[st
     Args:
         name (str): Name to give the built executable.
         directory (Path): Project directory holding game.absp and run.py.
-        log_queue (Queue[Optional[str]]): Queue that receives PyInstaller's output.
+        log_queue (Queue[str | None]): Queue that receives PyInstaller's output.
+        autoadd (list[str | Path]): Directories to automatically add to the build, if they exist.
     """
 
     sys.stdout = _QueueWriter(log_queue)
@@ -149,8 +152,9 @@ def _build_pyinstaller(name: str, directory: Path, log_queue: "Queue[Optional[st
             f"--add-data={directory / 'engine' / 'tcl'}{os.pathsep}engine/tcl/",
         ]
 
-        if (directory / "scripts").exists():
-            pyi_args.append(f"--add-data={directory / 'scripts'!s}{os.pathsep}scripts")
+        for path in autoadd:
+            if (directory / path).exists():
+                pyi_args.append(f"--add-data={directory / path!s}{os.pathsep}{path!s}")
 
         pyi_args.append(f"--add-data={directory / 'data'!s}{os.pathsep}data")
         pyi_args.append(str(directory / "run.py"))
@@ -180,9 +184,7 @@ def build(
     """
 
     if not directory.exists():
-        logger(
-            f'Build directory "{str(directory.resolve())}" does not exist.', status=Status.WARNING
-        )
+        logger.warning(f'Build directory "{str(directory.resolve())}" does not exist.')
         messagebox.showerror(
             "Build Error",
             f'Build directory "{str(directory.resolve())}" does not exist. Save the project to a valid location and try again.',
@@ -204,11 +206,7 @@ def build(
     log_queue: "Queue[Optional[str]]" = Queue()
     process = Process(
         target=_build_pyinstaller,
-        args=(
-            name,
-            directory,
-            log_queue,
-        ),
+        args=(name, directory, log_queue, ["scripts"]),
     )
     process.start()
 

@@ -14,8 +14,8 @@ from typing import Any, Optional, Callable
 def _script_defines(scriptobj: EntityScriptType, name: str) -> bool:
     """
     Check whether scriptobj itself defines ``name``, rather than inheriting
-    it from :class:`~engine.core.Entity`. Since script classes are commonly
-    subclasses of :class:`~engine.core.Entity` (for typing convenience), a
+    it from :class:`engine.core.__init__.Entity`. Since script classes are commonly
+    subclasses of :class:`engine.core.__init__.Entity` (for typing convenience), a
     plain hasattr() check would also match its own init/update/event,
     causing infinite recursion when they are dispatched.
 
@@ -37,26 +37,36 @@ class ObjectScriptEntity(Entity):
     Factory-like entity wrapper that attaches a Python object script.
     """
 
-    def __new__(cls, *args: Any, scriptobj: EntityScriptType, **kwargs: Any) -> Any:
+    def __new__(
+        cls,
+        *args: Any,
+        scriptobj: EntityScriptType,
+        entitytype: type[Entity] = Entity,
+        **kwargs: Any,
+    ) -> Any:
         """
-        Create an :class:`~engine.core.Entity` configured to dispatch lifecycle
-        calls to ``scriptobj``.
+        Create an :class:`engine.core.__init__.Entity` (or ``entitytype``) configured
+        to dispatch lifecycle calls to ``scriptobj``.
 
         Args:
             *args (Any): Positional arguments forwarded to
-                Entity.
+                ``entitytype``.
             scriptobj (EntityScriptType): Object script providing optional
                 init, update, and event methods.
+            entitytype (type[Entity]): Entity class to create, such as
+                :class:`engine.core.entity3d.Entity3D` or
+                :class:`engine.core.text.Text`. Defaults to
+                :class:`engine.core.__init__.Entity`.
             **kwargs (Any): Keyword arguments forwarded to
-                Entity.
+                ``entitytype``.
 
         Returns:
-            Any: :class:`~engine.core.Entity` instance with object-script
-                dispatch metadata attached.
+            Any: ``entitytype`` instance with object-script dispatch metadata
+                attached.
         """
 
-        kwargs["scriptfile"] = None
-        entity = Entity(*args, **kwargs)
+        kwargs.pop("scriptfile", None)
+        entity = entitytype(*args, **kwargs)
 
         entity.scriptfile_funcs = {
             "init": _script_defines(scriptobj, "init"),

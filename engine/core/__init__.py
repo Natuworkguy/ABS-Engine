@@ -6,9 +6,7 @@ Core engine systems and base components.
 """
 
 from pathlib import Path
-
 from importlib.machinery import ModuleSpec
-from types import ModuleType
 
 import pygame
 import importlib.util
@@ -16,22 +14,27 @@ import sys
 import uuid
 import os
 import colorama
+import faulthandler
 
+from types import ModuleType
 from typing import Optional, Any, Union
 
-from ..logger import logger, Status as LoggerStatus
+from .. import logger
 from .image import EntityImage
 from .animation import EntityAnim
 from .music import Music
 from .errors import ABSFatalError
 from .utils import clamp
-from .types import RGBType, EntityMediaType
-from ..version import __version__ as version
+from .types import RGBType, EntityMediaType, EntityScript
+from .. import __version__ as version
 
 print(
     f"ABS Engine v{version} (Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}, pygame {pygame.ver})"
     "\n"
 )
+
+if sys.stderr is not None:
+    faulthandler.enable()
 
 
 class Entity:
@@ -92,16 +95,16 @@ class Entity:
         self.image: Optional[EntityMediaType] = None
 
         if image is not None:
+            image_path: Path = Path(image)
             try:
-                if image.lower().endswith((".png", ".jpg", ".jpeg", ".bmp")):
+                if image_path.suffix.lower() in (".png", ".jpg", ".jpeg", ".bmp"):
                     self.image = EntityImage(image)
-                else:
+                elif image_path.suffix.lower() in (".gif", ".webp"):
                     self.image = EntityAnim(image)
+                else:
+                    logger.warning(f"Unable to determine Entity media type for {image_path.suffix}")
             except (pygame.error, FileNotFoundError) as e:
-                logger(
-                    f"Failed to load image or animation '{image}': {str(e)}",
-                    status=LoggerStatus.WARNING,
-                )
+                logger.warning(f"Failed to load image or animation '{image}': {str(e)}")
 
         if scriptfile is not None:
             esfid = f"esf-{self.id}"
@@ -120,12 +123,11 @@ class Entity:
                     try:
                         spec.loader.exec_module(self.scriptfile_module)
                     except FileNotFoundError:
-                        logger(
-                            f'Script file "{scriptfile}" not found. Please ensure the file exists and try again.',
-                            status=LoggerStatus.CRITICAL,
+                        logger.error(
+                            f'Script file "{scriptfile}" not found. Please ensure the file exists and try again.'
                         )
                     except ImportError as e:
-                        logger(f"Error when loading script: {e}", status=LoggerStatus.CRITICAL)
+                        logger.error(f"Error when loading script: {e}")
 
             if self.scriptfile_module is not None:
                 if self.scriptfile is not None:
@@ -138,7 +140,7 @@ class Entity:
                     if hasattr(self.scriptfile_module, "event"):
                         self.scriptfile_funcs["event"] = True
             else:
-                logger(f'Script file "{scriptfile}" not found.', status=LoggerStatus.WARNING)
+                logger.warning(f'Script file "{scriptfile}" not found.')
 
     def __str__(self) -> str:
         """
@@ -170,7 +172,7 @@ class Entity:
         try:
             self.destroy()
         except ValueError:
-            logger("Failed to destroy entity", status=LoggerStatus.WARNING)
+            logger.warning("Failed to destroy entity")
 
     def _collides_with(self, other: "Entity") -> bool:
         """
@@ -320,6 +322,28 @@ class Entity:
         self.parent = None
 
 
+class Script(Entity, EntityScript):
+    """
+    Base class for script objects passed to ObjectScriptEntity.
+
+    This class exists for type checkers and editors. Subclassing it gives
+    script classes the Entity attributes and methods plus the EntityScript
+    hooks (init, update and event), so they type check without extra
+    annotations.
+
+    Inheriting from Script is optional. ObjectScriptEntity only dispatches to
+    hooks the subclass itself defines; the stubs inherited from Entity are
+    ignored, so leaving a hook out is safe.
+
+    Example:
+        class Player(Script):
+            def update(self, dt: float) -> None:
+                self.x += 100 * dt
+
+        entity = ObjectScriptEntity(scriptobj=Player)
+    """
+
+
 class Scene:
     """
     A scene in the game.
@@ -340,12 +364,12 @@ class Scene:
         self.objects: list[Entity] = []
         self.no_entities: bool = True
 
-        logger("Initialized scene")
+        logger.info("Initialized scene")
 
     def _get_colliding_entities(self, entity: Entity) -> list[Entity]:
         """
         Internal collision query used by
-        :meth:`~engine.core.Entity.get_colliding_entities`.
+        :func:`engine.core.__init__.get_colliding_entities`.
 
         Args:
             entity (Entity): Entity to evaluate collisions for.
@@ -468,6 +492,14 @@ class Game:
         self.IS_EDITOR: bool = IS_EDITOR
         self.gamedata: dict = {}
 
+        os.environ.setdefault("SDL_VIDEO_CENTERED", "1")
+
+        if not IS_EDITOR:
+            os.environ.setdefault("SDL_APP_NAME", title)
+            os.environ["SDL_VIDEO_X11_WMCLASS"] = title
+            if sys.stdout is not None and sys.stdout.isatty():
+                print(colorama.ansi.set_title(title), end="")
+
         pygame.init()
         self.GP_BASE_PATH: str = GP_BASE_PATH
         self.music: Music = Music(GP_BASE_PATH)
@@ -480,9 +512,6 @@ class Game:
         self.screen: pygame.Surface = pygame.display.set_mode(self.wsize, display_flags)
         pygame.display.set_caption(title)
 
-        if not IS_EDITOR and sys.stdout is not None and sys.stdout.isatty():
-            print(colorama.ansi.set_title(title), end="")
-
         if icon_path is not None:
             self.set_icon(icon_path)
 
@@ -493,7 +522,7 @@ class Game:
         self.current_scene: int = 0
         self._bg_color: RGBType = (0, 0, 0)
 
-        logger("Initialized game")
+        logger.info("Initialized game")
 
     def set_bg_color(self, color: RGBType) -> None:
         """
@@ -589,7 +618,7 @@ class Game:
             image = image.convert_alpha()
             pygame.display.set_icon(image)
         except (pygame.error, FileNotFoundError) as e:
-            logger(f"Error loading icon: {e}", status=LoggerStatus.WARNING)
+            logger.warning(f"Error loading icon: {e}")
 
     def updateall(self, dt: float, /, exclude: Optional[Scene] = None) -> None:
         """
@@ -633,7 +662,7 @@ class Game:
             fps (int): Target frames per second for the game loop. Defaults to 60.
         """
 
-        logger("Starting game loop")
+        logger.info("Starting game loop")
         self.running = True
         while self.running:
             dt: Union[int, float] = self.clock.tick(fps) / 1000.0

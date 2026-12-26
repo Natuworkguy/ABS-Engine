@@ -24,7 +24,7 @@ jobs:
           - ubuntu-latest
           - windows-latest
           - macos-latest
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.14"]
 
     steps:
       - name: Checkout code
@@ -309,6 +309,56 @@ jobs:
         run: |
           ty check .
 
+  lint-shellcheck:
+    name: Lint Shell Scripts with ShellCheck
+    needs: prebuild
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Run ShellCheck
+        uses: ludeeus/action-shellcheck@2.0.0
+
+  lint-typos:
+    name: Spell Check with Typos
+    needs: prebuild
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Run Typos
+        uses: crate-ci/typos@v1.50.2
+        with:
+          config: typos.toml
+
+  lint-actionlint:
+    name: Lint Workflows with Actionlint
+    needs: prebuild
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Install Actionlint
+        shell: bash
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+
+      - name: Run Actionlint
+        shell: bash
+        run: |
+          echo "Linting GitHub Actions workflows..."
+
+          ./actionlint -color -config-file .github/actionlint.yaml -verbose
+
   pip-audit:
     name: Dependency Audit with pip-audit
     needs: prebuild
@@ -358,6 +408,9 @@ jobs:
       - lint-darglint
       - markdownlint
       - lint-ty
+      - lint-actionlint
+      - lint-typos
+      - lint-shellcheck
 
     runs-on: ubuntu-latest
     timeout-minutes: 5

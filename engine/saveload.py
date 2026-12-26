@@ -11,7 +11,7 @@ from json import dump, load
 from typing import Optional, Any
 from pathlib import Path
 
-from .logger import logger, Status as LoggerStatus
+from . import logger
 
 import sys
 import os
@@ -46,10 +46,12 @@ def save_project(engine: Any, dir_str: Optional[str] = None) -> Optional[str]:
     """
 
     if dir_str is None:
-        dir_str = filedialog.askdirectory()
+        selected_dir = filedialog.askdirectory()
 
-        if not dir_str:
+        if not selected_dir:
             return None
+
+        dir_str = selected_dir
 
     dir = Path(dir_str)
 
@@ -80,6 +82,7 @@ run.py
 build/
 dist/
 *.spec
+__pycache__/
             """.strip()
             )
 
@@ -111,10 +114,7 @@ def load_project() -> Optional[list]:
         gamefile = str(Path(dir) / "game.absp")
 
         if not os.path.exists(gamefile):
-            logger(
-                "game.absp file not found in selected directory. Creating.",
-                status=LoggerStatus.WARNING,
-            )
+            logger.warning("game.absp file not found in selected directory. Creating.")
 
             with open(gamefile, "w", encoding="utf-8") as f:
                 f.write("{}")
